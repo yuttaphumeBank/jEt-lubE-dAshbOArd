@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jet-Lube Realtime Dashboard V3 - Dropdown + Brand Tone</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --jl-orange:#ff5f1f;
+      --jl-orange-dark:#e64d12;
+      --jl-charcoal:#3f3f3f;
+      --jl-midgray:#5f6062;
+      --jl-softgray:#f4f4f4;
+      --jl-blue:#214c88;
+      --jl-ink:#171717;
+      --jl-red:#c8202f;
+      --jl-steel:#d7d7d7;
+    }
+    body { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: linear-gradient(180deg,#ffffff 0%,#f4f4f4 48%,#e9e9e9 100%); }
+    .table-wrap { max-height: 600px; overflow: auto; }
+    th { position: sticky; top: 0; z-index: 10; }
+    .pill { border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 900; white-space: nowrap; }
+    .input { width: 100%; border: 1px solid #cfcfcf; border-radius: 10px; padding: 10px 12px; background: white; outline: none; color: var(--jl-ink); }
+    select.input { appearance: auto; background-image: linear-gradient(45deg, transparent 50%, var(--jl-orange) 50%), linear-gradient(135deg, var(--jl-orange) 50%, transparent 50%); background-position: calc(100% - 18px) calc(1em + 2px), calc(100% - 13px) calc(1em + 2px); background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; padding-right: 34px; }
+    .input:focus { border-color: var(--jl-orange); box-shadow: 0 0 0 3px rgba(255,95,31,.16); }
+    .jl-card { background: rgba(255,255,255,.98); border: 1px solid rgba(63,63,63,.14); box-shadow: 0 16px 36px rgba(63,63,63,.08); }
+    .hero { background: linear-gradient(90deg, #3f3f3f 0%, #555 52%, #454545 100%); border-bottom: 5px solid var(--jl-orange); }
+    .tab-active { background: var(--jl-orange); color: white; }
+    .tab-inactive { background: white; color: var(--jl-charcoal); border: 1px solid rgba(63,63,63,.22); }
+    .mini-label { color:#606060; font-size:12px; font-weight:900; text-transform:uppercase; letter-spacing:.04em; }
+    .jl-logo-text { color: var(--jl-orange); font-weight: 1000; font-style: italic; letter-spacing: -0.04em; text-transform: uppercase; transform: skew(-10deg); display:inline-block; }
+    .orange-rule { height: 4px; background: var(--jl-orange); border-radius: 999px; }
+  </style>
+</head>
+<body class="text-slate-900">
+  <div id="app" class="min-h-screen"></div>
+
+<script>
+const allowedOwners = ["แบงค์", "น้องฝน"];
+const stages = [
+  "Spec Inquiry Received",
+  "Quote Submitted",
+  "Stock Confirmed / Supply Option Locked",
+  "Customer Evaluation",
+  "Won - PO / Payment Confirmed",
+  "Fulfillment / Delivery",
+  "Lost / No Stock / Price Lost",
+  "Substitute Evaluation",
+  "Substitute Won",
+  "Substitute Lost"
+];
+const stockStatuses = ["Checking", "In Stock", "Incoming", "Need Air Freight", "No Stock", "Backorder"];
+const lostReasons = ["", "No stock", "Price lost", "Lead time too long", "Substitute not accepted", "No response", "Cancelled"];
+const fulfillmentStatuses = ["", "Pending shipment", "Delivered", "Billed", "Paid"];
+const customerTypes = ["Trader", "Vendor", "End User", "Oilfield Service Company", "Distributor", "Other"];
+const yesNo = ["Yes", "No"];
+const uoms = ["EA", "PA", "Bt", "Can", "CG", "Case", "Pail", "Drum", "Tube", "Set", "Lot"];
+const poStatuses = ["Awaiting", "Received", "Lost", "Cancelled", "Hold", "Partial PO"];
+const nextStepOptions = ["Send quotation", "Confirm stock path", "Confirm price", "Follow up PO confirmation", "Get approval for equivalent item", "Check air freight cost", "Reserve stock", "Prepare delivery", "Issue invoice", "Closed lost", "Manager escalation", "Owner approval", "Wait customer feedback", "Other / custom in notes"];
+const airFreightOptions = ["No", "Yes", "Customer accepts cost", "Need approval", "Not applicable"];
+const priceExceptionReasons = ["", "Normal price", "Special customer price", "Match competitor", "Clear aging stock", "Air freight included", "Manager approved", "Owner approved"];
+const supplySources = ["", "Local stock", "Incoming shipment", "Air freight", "Backorder", "Supplier direct", "Substitute item", "No supply path"];
+const shelfLifeYearOptions = ["", "3", "5", "7", "10"];
+const urgencyBuckets = ["", "0-7 days", "8-15 days", "16-30 days", "31-45 days", ">45 days", "Unknown"];
+const quoteChannels = ["", "LINE", "Email", "Phone", "Walk-in", "Other"];
+const competitorTypes = ["", "In-brand Thailand", "In-brand Malaysia", "In-brand Singapore", "Other in-brand overseas", "External brand", "Unknown"];
+
+const productMaster = [{"code": "10004", "product": "Kopr-Kote® Anti-Seize 454 g", "pack": "CG", "import_year": "2565", "sales_2023": 2, "sales_2024": 7, "sales_2025": 17, "sales_2026_ytd": 15, "current_stock": 103, "incoming_26011": 0, "incoming_26015": 0, "total_stock": 120, "reserved_note": "เซลลืเบิกไปเป็นตัวอย่าง 2 กระปุก", "incoming_total": 0, "avg_month_2025": 1.42, "avg_month_2026_ytd": 3.75, "months_of_supply": 32.0, "sku": "JL10004-CG", "net_content": "1LB/454g", "shipped_weight": "15LB", "min_price_2025": 11000, "price_plus_3_2025": 11330, "price_plus_5_2025": 11550, "price_plus_10_2025": 916.6666666666666, "price_note": "944.1666666666666", "reserved_qty_from_note": 0, "available_stock_est": 120, "stock_value_est": 1320000, "default_shelf_life_years": 5}, {"code": "10093", "product": "Kopr-Kote® Anti-Seize", "pack": "PA", "import_year": "2567", "sales_2023": 0, "sales_2024": 24, "sales_2025": 24, "sales_2026_ytd": 0, "current_stock": 1, "incoming_26011": 0, "incoming_26015": 0, "total_stock": 1, "reserved_note": "", "incoming_total": 0, "avg_month_2025": 2.0, "avg_month_2026_ytd": 0, "months_of_supply": 0.5, "sku": "JL10093-PA", "net_content": "44 LB", "shipped_weight": "", "min_price_2025": 17900, "price_plus_3_2025": 18437, "price_plus_5_2025": 18795, "price_plus_10_2025": null, "price_note": "", "reserved_qty_from_note": 0, "available_stock_est": 1, "stock_value_est": 17900, "default_shelf_life_years": 5}, {"code": "10115", "product": "KOPR KOTE Petroleum Lubricating Grease", "pack": "PA", "import_year": "2569", "sales_2023": 496, "sales_2024": 806, "sales_2025": 901, "sales_2026_ytd": 379, "current_stock": 106, "incoming_26011": 348, "incoming_26015": 360, "total_stock": 814, "reserved_note": "UGS จอง 200 LIS จอง 144", "incoming_total": 708, "avg_month_2025": 75.08, "avg_month_2026_ytd": 94.75, "months_of_supply": 8.6, "sku": "JL10115-PA", "net_content": ",yo", "shipped_weight": "50LB", "min_price_2025": 15400, "price_plus_3_2025": 15862, "price_plus_5_2025": 16170, "price_plus_10_2025": null, "price_note": "ราคาพิเศษ 1.L.I.S.= 13,200 2.Chemlube= 13,700 3.Qtec=14,250", "retail_current_may26": 16100, "retail_future_may26": 17300, "wholesale_may26": 18700, "retail_name": "Kopr Kote", "reserved_qty_from_note": 344, "available_stock_est": 470, "stock_value_est": 13105400, "default_shelf_life_years": 5}, {"code": "10123", "product": "KOPR KOTE Petroleum Lubricating Grease", "pack": "PA", "import_year": "2568", "sales_2023": 0, "sales_2024": 0, "sales_2025": 1, "sales_2026_ytd": 0, "current_stock": 0, "incoming_26011": 0, "incoming_26015": 0, "total_stock": 0, "reserved_note": "", "incoming_total": 0, "avg_month_2025": 0.08, "avg_month_2026_ytd": 0, "months_of_supply": 0.0, "sku": "", "net_content": "", "shipped_weight": "", "min_price_2025": null, "price_plus_3_2025": null, "price_plus_5_2025": null, "price_plus_10_2025": null, "price_note": "", "reserved_qty_from_note": 0, "available_stock_est": 0, "stock_value_est": 0, "default_shelf_life_years": 5}, {"code": "11015", "product": "21 Petroleum Lubricating Grease", "pack": "PA", "import_year": "2567, 68", "sales_2023": 290, "sales_2024": 200, "sales_2025": 22, "sales_2026_ytd": 0, "current_stock": 176, "incoming_26011": 0, "incoming_26015": 0, "total_stock": 176, "reserved_note": "", "incoming_total": 0, "avg_month_2025": 1.83, "avg_month_2026_ytd": 0, "months_of_supply": 96.2, "sku": "JL11015-PA", "net_content": "45LB/20.4KG", "shipped_weight": "48LB", "min_price_2025": 13300, "price_plus_3_2025": 13699, "price_plus_5_2025": 13965, "price_plus_10_2025": null, "price_note": "", "retail_current_may26": 13900, "retail_future_may26": 15000, "wholesale_may26": 16200, "retail_name": "21", "reserved_qty_from_note": 0, "available_stock_est": 176, "stock_value_est": 2446400, "default_shelf_life_years": 5}, {"code": "11415L", "product": "Extreme®", "pack": "PA", "import_year": "2568", "sales_2023": 0, "sales_2024": 0, "sales_2025": 30, "sales_2026_ytd": 0, "current_stock": 0, "incoming_26011": 0, "incoming_26015": 0, "total_stock": 0, "reserved_note": "", "incoming_total": 0, "avg_month_2025": 2.5, "avg_month_2026_ytd": 0, "months_of_supply": 0.0, "sku": "JL11415L", "net_content": "44 LB", "shipped_weight": "", "min_price_2025": 16100, "price_plus_3_2025": null, "price_plus_5_2025": null, "price_plus_10_2025": 19500, "price_note": "ราคาขายปลีก", "retail_current_may26": 17600, "retail_future_may26": 18900, "wholesale_may26": null, "retail_name": "Extreme", "reserved_qty_from_note": 0, "available_stock_est": 0, "stock_value_est": 0, "default_shelf_life_years": 5}, {"code": "11815", "product": "JLS Petroleum Lubricating Grease", "pack": "PA", "import_year": "2565", "sales_2023": 48, "sales_2024": 8, "sales_2025": 0, "sales_2026_ytd": 0, "current_stock": 0, "incoming_26011": 0, "incoming_26015": 0, "total_stock": 0, "reserved_note": "ไม่นำเข้าแล้ว", "incoming_total": 0, "avg_month_2025": 0, "avg_month_2026_ytd": 0, "months_of_supply": null, "sku": "JL11815-PA", "net_content": "45.5LB/20.6KG", "shipped_weight": "48.5LB", "min_price_2025": 11500, "price_plus_3_2025": 11845, "price_plus_5_2025": 12075, "price_plus_10_2025": null, "price_note": "", "reserved_qty_from_note": 0, "available_stock_est": 0, "stock_value_est": 0, "default_shelf_life_years": 5}, {"code": "12504", "product": "SS-30™ Extreme", "pack": "Bt", "import_year": "", "sales_2023": 0, "sales_2024": 0, "sales_2025": 0, "sales_2026_ytd": 0, "current_stock": 24, "incoming_26011": 0, "incoming_26015": 0, "total_stock": 24, "reserved_note": "", "incoming_total": 0, "avg_month_2025": 0, "avg_month_2026_ytd": 0, "months_of_supply": null, "sku": "", "net_content": "1LB/454GM", "shipped_weight": "", "min_price_2025": 18500, "price_plus_3_2025": null, "price_plus_5_2025": null, "price_plus_10_2025": "DG***", "price_note": "", "reserved_qty_from_note": 0, "available_stock_est": 24, "stock_value_est": 444000, "default_shelf_life_years": 5}, {"code": "15502", "product": "550® 1/2 LB", "pack": "Bt", "import_year": "2568", "sales_2023": 0, "sales_2024": 0, "sales_2025": 5, "sales_2026_ytd": 0, "current_stock": 19, "incoming_26011": 0, "incoming_26015": 0, "total_stock": 19, "reserved_note": "Qtec", "incoming_total": 0, "avg_month_2025": 0.42, "avg_month_2026_ytd": 0, "months_of_supply": 45.2, "sku": "", "net_content": "1/2LB", "shipped_weight": "3.6 kg/case", "min_price_2025": 9600, "price_plus_3_2025": 9888, "price_plus_5_2025": 10080, "price_plus_10_2025": null, "price_note": "", "reserved_qty_from_note": 0, "available_stock_est": 19, "stock_value_est": 182400, "default_shelf_life_years": 5}, {"code": "16404", "product": "White Knight - 1 LB", "pack": "Bt", "import_year": "2568", "sales_2023": 0, "sales_2024": 0, "sales_2025": 60, "sales_2026_ytd": 1, "current_stock": 0, "incoming_26011": 0, "incoming_26015": 12, "total_stock": 12, "reserved_note": "", "incoming_total": 12, "avg_month_2025": 5.0, "avg_month_2026_ytd": 0.25, "months_of_supply": 2.4, "sku": "JL16404-Can", "net_content": "1LB/ 454GMS", "shipped_weight": "", "min_price_2025": 1300, "price_plus_3_2025": 1339, "price_plus_5_2025": 1365, "price_plus_10_2025": null, "price_note": "", "reserved_qty_from_note": 0, "available_stock_est": 12, "stock_value_est": 15600, "default_shelf_life_years": 5}, {"code": "22114", "product": "API-MODIFIED", "pack": "PA", "import_year": "2567, 69", "sales_2023": 17, "sales_2024": 124, "sales_2025": 196, "sales_2026_ytd": 228, "current_stock": 169, "incoming_26011": 252, "incoming_26015": 72, "total_stock": 493, "reserved_note": "", "incoming_total": 324, "avg_month_2025": 16.33, "avg_month_2026_ytd": 57.0, "months_of_supply": 8.6, "sku": "JL22114-PA", "net_content": "50LB/22.7KG", "shipped_weight": "52.5LB", "min_price_2025": 12800, "price_plus_3_2025": 13184, "price_plus_5_2025": 13440, "price_plus_10_2025": null, "price_note": "", "retail_current_may26": 13400, "retail_future_may26": 14400, "wholesale_may26": 15500, "retail_name": "API Modified", "reserved_qty_from_note": 0, "available_stock_est": 493, "stock_value_est": 6606200, "default_shelf_life_years": 5}, {"code": "22117", "product": "API-MODIFIED", "pack": "PA", "import_year": "2566", "sales_2023": 0, "sales_2024": 10, "sales_2025": 3, "sales_2026_ytd": 0, "current_stock": 0, "incoming_26011": 0, "incoming_26015": 0, "total_stock": 0, "reserved_note": "ถังเหล็กเหลือ 1", "incoming_total": 0, "avg_month_2025": 0.25, "avg_month_2026_ytd": 0, "months_of_supply": 0.0, "sku": "JL22117-PA", "net_content": "50LB/22.7KG", "shipped_weight": "52.5LB", "min_price_2025": null, "price_plus_3_2025": 0, "price_plus_5_2025": 0, "price_plus_10_2025": null, "price_note": "", "reserved_qty_from_note": 0, "available_stock_est": 0, "stock_value_est": 0, "default_shelf_life_years": 5}, {"code": "23023", "product": "TF-15 (10 LB)", "pack": "PA", "import_year": "2568", "sales_2023": 0, "sales_2024": 0, "sales_2025": 10, "sales_2026_ytd": 2, "current_stock": 8, "incoming_26011": 0, "incoming_26015": 0, "total_stock": 8, "reserved_note": "", "incoming_total": 0, "avg_month_2025": 0.83, "avg_month_2026_ytd": 0.5, "months_of_supply": 9.6, "sku": "JL23023-PA", "net_content": "10 LB / 4.5 KG", "shipped_weight": "", "min_price_2025": 4950, "price_plus_3_2025": null, "price_plus_5_2025": null, "price_plus_10_2025": null, "price_note": "", "reserved_qty_from_note": 0, "available_stock_est": 8, "stock_value_est": 39600, "default_shelf_life_years": 5}, {"code": "23911", "product": "HDD KOPR Petroleum Lubricating Grease ( 2GL )", "pack": "PA", "import_year": "2563", "sales_2023": 3, "sales_2024": 4, "sales_2025": 0, "sales_2026_ytd": 0, "current_stock": 0, "incoming_26011": 0, "incoming_26015": 0, "total_stock": 0, "reserved_note": "ไม่นำเข้าแล้ว", "incoming_total": 0, "avg_month_2025": 0, "avg_month_2026_ytd": 0, "months_of_supply": null, "sku": "JL23911-PA", "net_content": "9.5LB/4.3KG", "shipped_weight": "10.5LB", "min_price_2025": 11500, "price_plus_3_2025": 11845, "price_plus_5_2025": 12075, "price_plus_10_2025": null, "price_note": "", "reserved_qty_from_note": 0, "available_stock_est": 0, "stock_value_est": 0, "default_shelf_life_years": 5}, {"code": "23915", "product": "HDD KOPR Petroleum Lubricating Grease", "pack": "PA", "import_year": "2564", "sales_2023": 20, "sales_2024": 35, "sales_2025": 2, "sales_2026_ytd": 0, "current_stock": 0, "incoming_26011": 0, "incoming_26015": 0, "total_stock": 0, "reserved_note": "ไม่นำเข้าแล้ว", "incoming_total": 0, "avg_month_2025": 0.17, "avg_month_2026_ytd": 0, "months_of_supply": 0.0, "sku": "JL23915-PA", "net_content": "48LB/21.8KG", "shipped_weight": "51LB", "min_price_2025": 14500, "price_plus_3_2025": 14935, "price_plus_5_2025": 15225, "price_plus_10_2025": null, "price_note": "", "reserved_qty_from_note": 0, "available_stock_est": 0, "stock_value_est": 0, "default_shelf_life_years": 5}, {"code": "23715", "product": "NCS-30 ECF", "pack": "PA", "import_year": "2566", "sales_2023": 15, "sales_2024": 0, "sales_2025": 2, "sales_2026_ytd": 0, "current_stock": 30, "incoming_26011": 0, "incoming_26015": 0, "total_stock": 30, "reserved_note": "ถังเหล็ก", "incoming_total": 0, "avg_month_2025": 0.17, "avg_month_2026_ytd": 0, "months_of_supply": 176.5, "sku": "JL23715-PA", "net_content": "44LB/20KG", "shipped_weight": "48LB", "min_price_2025": 17400, "price_plus_3_2025": 17922, "price_plus_5_2025": 18270, "price_plus_10_2025": null, "price_note": "", "retail_current_may26": 20100, "retail_future_may26": 21600, "wholesale_may26": null, "retail_name": "NCS-30 ECF", "reserved_qty_from_note": 0, "available_stock_est": 30, "stock_value_est": 603000, "default_shelf_life_years": 3}, {"code": "25050", "product": "AP-5™", "pack": "CG", "import_year": "2567", "sales_2023": 0, "sales_2024": 2, "sales_2025": 2, "sales_2026_ytd": 0, "current_stock": 26, "incoming_26011": 0, "incoming_26015": 0, "total_stock": 26, "reserved_note": "", "incoming_total": 0, "avg_month_2025": 0.17, "avg_month_2026_ytd": 0, "months_of_supply": 152.9, "sku": "", "net_content": "14 OZ", "shipped_weight": "", "min_price_2025": 15000, "price_plus_3_2025": 15450, "price_plus_5_2025": 15750, "price_plus_10_2025": 16500, "price_note": "เสนอคิวเทค 750", "reserved_qty_from_note": 0, "available_stock_est": 26, "stock_value_est": 390000, "default_shelf_life_years": 5}, {"code": "25816", "product": "JACKING GREASE ECF", "pack": "PA", "import_year": "2567", "sales_2023": 3, "sales_2024": 13, "sales_2025": 19, "sales_2026_ytd": 0, "current_stock": 2, "incoming_26011": 0, "incoming_26015": 10, "total_stock": 12, "reserved_note": "ถังเหล็ก เช็คก่อนว่าบุบไหม", "incoming_total": 10, "avg_month_2025": 1.58, "avg_month_2026_ytd": 0, "months_of_supply": 7.6, "sku": "JL25816-PA", "net_content": "44LB/20KG", "shipped_weight": "48LB", "min_price_2025": 15500, "price_plus_3_2025": 15965, "price_plus_5_2025": 16275, "price_plus_10_2025": null, "price_note": "", "retail_current_may26": 17500, "retail_future_may26": 18800, "wholesale_may26": null, "retail_name": "Jacking System Grease ECF", "reserved_qty_from_note": 0, "available_stock_est": 12, "stock_value_est": 210000, "default_shelf_life_years": 3}, {"code": "27203", "product": "Graphite Petroleam Brushtop", "pack": "Bt", "import_year": "2567", "sales_2023": 12, "sales_2024": 8, "sales_2025": 9, "sales_2026_ytd": 0, "current_stock": 18, "incoming_26011": 0, "incoming_26015": 12, "total_stock": 30, "reserved_note": "", "incoming_total": 12, "avg_month_2025": 0.75, "avg_month_2026_ytd": 0, "months_of_supply": 40.0, "sku": "JL27203-Can", "net_content": "454gms/Can", "shipped_weight": "", "min_price_2025": 13500, "price_plus_3_2025": 13905, "price_plus_5_2025": 14175, "price_plus_10_2025": null, "price_note": "", "reserved_qty_from_note": 0, "available_stock_est": 30, "stock_value_est": 405000, "default_shelf_life_years": 5}, {"code": "28516", "product": "WLD", "pack": "PA", "import_year": "2566", "sales_2023": 3, "sales_2024": 7, "sales_2025": 2, "sales_2026_ytd": 0, "current_stock": 9, "incoming_26011": 0, "incoming_26015": 0, "total_stock": 9, "reserved_note": "", "incoming_total": 0, "avg_month_2025": 0.17, "avg_month_2026_ytd": 0, "months_of_supply": 52.9, "sku": "JL28516-PA", "net_content": "35LB/15.9KG", "shipped_weight": "38LB", "min_price_2025": 12500, "price_plus_3_2025": 12875, "price_plus_5_2025": 13125, "price_plus_10_2025": null, "price_note": "", "reserved_qty_from_note": 0, "available_stock_est": 9, "stock_value_est": 112500, "default_shelf_life_years": 5}, {"code": "31716", "product": "Jet-Plex EP™", "pack": "PA", "import_year": "2567", "sales_2023": 0, "sales_2024": 0, "sales_2025": 2, "sales_2026_ytd": 0, "current_stock": 1, "incoming_26011": 0, "incoming_26015": 2, "total_stock": 3, "reserved_note": "", "incoming_total": 2, "avg_month_2025": 0.17, "avg_month_2026_ytd": 0, "months_of_supply": 17.6, "sku": "", "net_content": "35LB/19.5KG", "shipped_weight": "", "min_price_2025": 13600, "price_plus_3_2025": 14008, "price_plus_5_2025": 14280, "price_plus_10_2025": null, "price_note": "", "reserved_qty_from_note": 0, "available_stock_est": 3, "stock_value_est": 40800, "default_shelf_life_years": 5}, {"code": "31750", "product": "Jet-Plex EP™", "pack": "CG", "import_year": "2567", "sales_2023": 0, "sales_2024": 90, "sales_2025": 0, "sales_2026_ytd": 30, "current_stock": 89, "incoming_26011": 0, "incoming_26015": 0, "total_stock": 89, "reserved_note": "", "incoming_total": 0, "avg_month_2025": 0, "avg_month_2026_ytd": 7.5, "months_of_supply": 11.9, "sku": "", "net_content": "14OZ/ 397GMS", "shipped_weight": "", "min_price_2025": 13500, "price_plus_3_2025": 13905, "price_plus_5_2025": 14175, "price_plus_10_2025": 450, "price_note": "ราคาต่อหลอด", "reserved_qty_from_note": 0, "available_stock_est": 89, "stock_value_est": 1201500, "default_shelf_life_years": 5}, {"code": "35504", "product": "V2®", "pack": "Bt", "import_year": "2567", "sales_2023": 0, "sales_2024": 12, "sales_2025": 0, "sales_2026_ytd": 0, "current_stock": 12, "incoming_26011": 0, "incoming_26015": 0, "total_stock": 12, "reserved_note": "", "incoming_total": 0, "avg_month_2025": 0, "avg_month_2026_ytd": 0, "months_of_supply": null, "sku": "", "net_content": "16OZ", "shipped_weight": "", "min_price_2025": 13300, "price_plus_3_2025": 13699, "price_plus_5_2025": 13965, "price_plus_10_2025": null, "price_note": "", "reserved_qty_from_note": 0, "available_stock_est": 12, "stock_value_est": 159600, "default_shelf_life_years": 5}, {"code": "47104", "product": "550® Extreme  1 LB", "pack": "Bt", "import_year": "2568", "sales_2023": 0, "sales_2024": 0, "sales_2025": 24, "sales_2026_ytd": 180, "current_stock": 0, "incoming_26011": 0, "incoming_26015": 180, "total_stock": 180, "reserved_note": "", "incoming_total": 180, "avg_month_2025": 2.0, "avg_month_2026_ytd": 45.0, "months_of_supply": 4.0, "sku": "", "net_content": "1 LB", "shipped_weight": "", "min_price_2025": 12500, "price_plus_3_2025": null, "price_plus_5_2025": null, "price_plus_10_2025": 1050, "price_note": "ราคา/กระปุก", "reserved_qty_from_note": 0, "available_stock_est": 180, "stock_value_est": 2250000, "default_shelf_life_years": 5}, {"code": "50641", "product": "FOOD GRADE SILICONE Aerosol", "pack": "Can", "import_year": "2567", "sales_2023": 0, "sales_2024": 300, "sales_2025": 0, "sales_2026_ytd": 0, "current_stock": 418, "incoming_26011": 0, "incoming_26015": 0, "total_stock": 418, "reserved_note": "โรงงานยาสูบ", "incoming_total": 0, "avg_month_2025": 0, "avg_month_2026_ytd": 0, "months_of_supply": null, "sku": "JL50641-Can", "net_content": "11.5 OZ / 326 G", "shipped_weight": "", "min_price_2025": 7200, "price_plus_3_2025": 7416, "price_plus_5_2025": 7560, "price_plus_10_2025": null, "price_note": "", "reserved_qty_from_note": 0, "available_stock_est": 418, "stock_value_est": 3009600, "default_shelf_life_years": 3}, {"code": "78816", "product": "KORR-GUARD", "pack": "PA", "import_year": "2566", "sales_2023": 0, "sales_2024": 0, "sales_2025": 0, "sales_2026_ytd": 0, "current_stock": 5, "incoming_26011": 0, "incoming_26015": 0, "total_stock": 5, "reserved_note": "", "incoming_total": 0, "avg_month_2025": 0, "avg_month_2026_ytd": 0, "months_of_supply": null, "sku": "JL78816-PA", "net_content": "35LB/21.5KG", "shipped_weight": "38LB", "min_price_2025": 11000, "price_plus_3_2025": 11330, "price_plus_5_2025": 11550, "price_plus_10_2025": null, "price_note": "", "reserved_qty_from_note": 0, "available_stock_est": 5, "stock_value_est": 55000, "default_shelf_life_years": 5}, {"code": "91516", "product": "EZY-Turn® Polar", "pack": "PA", "import_year": "2567", "sales_2023": 0, "sales_2024": 6, "sales_2025": 0, "sales_2026_ytd": 0, "current_stock": 6, "incoming_26011": 0, "incoming_26015": 0, "total_stock": 6, "reserved_note": "", "incoming_total": 0, "avg_month_2025": 0, "avg_month_2026_ytd": 0, "months_of_supply": null, "sku": "JL91516-PA", "net_content": "35 LB", "shipped_weight": "", "min_price_2025": 19800, "price_plus_3_2025": 20394, "price_plus_5_2025": 20790, "price_plus_10_2025": null, "price_note": "", "reserved_qty_from_note": 0, "available_stock_est": 6, "stock_value_est": 118800, "default_shelf_life_years": 5}, {"code": "", "product": "\\", "pack": "", "import_year": "", "sales_2023": 0, "sales_2024": 0, "sales_2025": 0, "sales_2026_ytd": 0, "current_stock": 0, "incoming_26011": 0, "incoming_26015": 0, "total_stock": 0, "reserved_note": "", "incoming_total": 0, "avg_month_2025": 0, "avg_month_2026_ytd": 0, "months_of_supply": null, "sku": "", "net_content": "", "shipped_weight": "", "min_price_2025": null, "price_plus_3_2025": null, "price_plus_5_2025": null, "price_plus_10_2025": null, "price_note": "", "reserved_qty_from_note": 0, "available_stock_est": 0, "stock_value_est": 0, "default_shelf_life_years": 5}];
+const seedRows = [{"opportunity_id": "JL-2026-0001", "inquiry_date": "2026-05-01", "customer_name": "Alpha Oilfield Trader", "customer_type": "Trader", "owner": "แบงค์", "product_code": "10115", "requested_qty": 36, "uom": "PA", "required_delivery_date": "2026-05-18", "stage": "Customer Evaluation", "direct_spec_match": "Yes", "substitute_offered": "No", "stock_status": "In Stock", "quoted_price": 16100, "air_freight_possible": "No", "air_freight_selected": "No", "expected_close_date": "2026-05-12", "last_activity_date": "2026-05-06", "next_step": "Follow up PO confirmation", "next_step_date": "2026-05-10", "po_status": "Awaiting", "lost_reason": "", "won_qty": 0, "sales_value": 0, "fulfillment_status": "", "notes": "ลูกค้าเทียบราคาในแบรนด์เดียวกัน"}, {"opportunity_id": "JL-2026-0002", "inquiry_date": "2026-05-02", "customer_name": "Beta Offshore Supply", "customer_type": "Vendor", "owner": "น้องฝน", "product_code": "22114", "requested_qty": 24, "uom": "PA", "required_delivery_date": "2026-05-20", "stage": "Quote Submitted", "direct_spec_match": "Yes", "substitute_offered": "No", "stock_status": "Checking", "quoted_price": 13400, "air_freight_possible": "Yes", "air_freight_selected": "No", "expected_close_date": "2026-05-14", "last_activity_date": "2026-05-03", "next_step": "Confirm stock path", "next_step_date": "2026-05-09", "po_status": "Awaiting", "lost_reason": "", "won_qty": 0, "sales_value": 0, "fulfillment_status": "", "notes": "ต้องรีบยืนยันของ"}, {"opportunity_id": "JL-2026-0003", "inquiry_date": "2026-04-22", "customer_name": "Gamma Rig Services", "customer_type": "Trader", "owner": "แบงค์", "product_code": "47104", "requested_qty": 48, "uom": "CAN", "required_delivery_date": "2026-05-08", "stage": "Won - PO / Payment Confirmed", "direct_spec_match": "Yes", "substitute_offered": "No", "stock_status": "In Stock", "quoted_price": 12500, "air_freight_possible": "No", "air_freight_selected": "No", "expected_close_date": "2026-05-02", "last_activity_date": "2026-05-02", "next_step": "Prepare delivery", "next_step_date": "2026-05-04", "po_status": "Received", "lost_reason": "", "won_qty": 48, "sales_value": 600000, "fulfillment_status": "Pending shipment", "notes": "PO received"}, {"opportunity_id": "JL-2026-0004", "inquiry_date": "2026-04-28", "customer_name": "Delta Marine & Oilfield", "customer_type": "Vendor", "owner": "น้องฝน", "product_code": "23715", "requested_qty": 20, "uom": "PA", "required_delivery_date": "2026-05-15", "stage": "Substitute Evaluation", "direct_spec_match": "No", "substitute_offered": "Yes", "stock_status": "No Stock", "quoted_price": 20100, "air_freight_possible": "Yes", "air_freight_selected": "Yes", "expected_close_date": "2026-05-10", "last_activity_date": "2026-05-01", "next_step": "Get approval for equivalent item", "next_step_date": "2026-05-07", "po_status": "Awaiting", "lost_reason": "", "won_qty": 0, "sales_value": 0, "fulfillment_status": "", "notes": "ของตรงรุ่นไม่มี ลูกค้าเปิดรับตัวเทียบ"}, {"opportunity_id": "JL-2026-0005", "inquiry_date": "2026-04-12", "customer_name": "Epsilon Energy Trading", "customer_type": "Trader", "owner": "แบงค์", "product_code": "11015", "requested_qty": 24, "uom": "PA", "required_delivery_date": "2026-04-30", "stage": "Lost / No Stock / Price Lost", "direct_spec_match": "Yes", "substitute_offered": "No", "stock_status": "Incoming", "quoted_price": 13900, "air_freight_possible": "No", "air_freight_selected": "No", "expected_close_date": "2026-04-20", "last_activity_date": "2026-04-20", "next_step": "Closed lost", "next_step_date": "2026-04-20", "po_status": "Lost", "lost_reason": "Lead time too long", "won_qty": 0, "sales_value": 0, "fulfillment_status": "", "notes": "คู่แข่งมีของพร้อมส่ง"}];
+
+let rows = JSON.parse(localStorage.getItem("jetLubeRowsV3") || "null") || seedRows;
+function normalizeRows() {
+  rows = rows.map(r => ({
+    quote_channel: r.quote_channel || "LINE",
+    customer_type: r.customer_type || "Trader",
+    uom: r.uom || "EA",
+    urgency_bucket: r.urgency_bucket || "16-30 days",
+    direct_spec_match: r.direct_spec_match || "Yes",
+    substitute_offered: r.substitute_offered || "No",
+    supply_source: r.supply_source || (r.stock_status === "In Stock" ? "Local stock" : ""),
+    price_exception_reason: r.price_exception_reason || "",
+    air_freight_possible: r.air_freight_possible || "No",
+    air_freight_selected: r.air_freight_selected || "No",
+    po_status: r.po_status || "Awaiting",
+    lost_reason: r.lost_reason || "",
+    competitor_type: r.competitor_type || "",
+    fulfillment_status: r.fulfillment_status || "",
+    shelf_life_years: r.shelf_life_years || "",
+    ...r
+  }));
+}
+normalizeRows();
+let filters = { search: "", owner: "All", stage: "All", stock: "All", status: "All", productCode: "All" };
+let activeTab = "dashboard";
+let charts = {};
+const today = new Date(); today.setHours(0,0,0,0);
+
+function saveRows() { localStorage.setItem("jetLubeRowsV3", JSON.stringify(rows)); }
+function parseDate(value) { if(!value) return null; const d = new Date(value + "T00:00:00"); return isNaN(d.getTime()) ? null : d; }
+function daysBetween(a,b) { return Math.floor((b-a)/(1000*60*60*24)); }
+function money(v) { return Number(v||0).toLocaleString("th-TH", {maximumFractionDigits:0}); }
+function productByCode(code) { return productMaster.find(p => String(p.code) === String(code)) || {}; }
+function productLabel(p) { return p.code ? `${p.code} - ${p.product}` : ""; }
+function getDemandPerMonth(p) { return Math.max(Number(p.avg_month_2026_ytd||0), Number(p.avg_month_2025||0)); }
+function getAvailableStock(p) { return Number(p.available_stock_est ?? p.total_stock ?? 0); }
+
+function getPriceGuide(code) {
+  const p = productByCode(code);
+  return Number(p.retail_current_may26 || p.min_price_2025 || p.price_plus_3_2025 || 0);
+}
+
+function getShelfLifeStatus(row) {
+  const p = productByCode(row.product_code);
+  const shelfYears = Number(row.shelf_life_years || p.default_shelf_life_years || 5);
+  const mfg = parseDate(row.manufacture_date);
+  if(!mfg) return "MFG unknown";
+  const expiry = new Date(mfg); expiry.setFullYear(expiry.getFullYear() + shelfYears);
+  const daysLeft = daysBetween(today, expiry);
+  if(daysLeft < 0) return "Expired";
+  if(daysLeft <= 180) return "Expiry <6m";
+  if(daysLeft <= 365) return "Expiry <12m";
+  return "Shelf OK";
+}
+
+function getStockRisk(p) {
+  const mos = p.months_of_supply;
+  if(p.total_stock <= 0) return "No Stock";
+  if(p.available_stock_est <= 0) return "Reserved Out";
+  if(mos === null || mos === undefined) return p.total_stock > 0 ? "No Demand Signal" : "No Stock";
+  if(mos < 2) return "Low Stock";
+  if(mos > 18) return "Overstock";
+  if(mos > 12) return "Watch Stock";
+  return "Healthy";
+}
+
+function getDealStatus(row) {
+  if(row.stage.includes("Won") || row.stage.includes("Fulfillment")) return "Won / Fulfillment";
+  if(row.stage.includes("Lost")) return "Lost";
+  const p = productByCode(row.product_code);
+  const inquiryDate = parseDate(row.inquiry_date);
+  const lastActivity = parseDate(row.last_activity_date);
+  const requiredDate = parseDate(row.required_delivery_date);
+  const nextStepDate = parseDate(row.next_step_date);
+  const available = getAvailableStock(p);
+  const requested = Number(row.requested_qty || 0);
+
+  if(row.stage === "Spec Inquiry Received" && inquiryDate && daysBetween(inquiryDate, today) >= 1) return "Stalled: No quote within 24h";
+  if(["Quote Submitted","Stock Confirmed / Supply Option Locked"].includes(row.stage) && lastActivity && daysBetween(lastActivity,today) >= 5) return "Stalled: No follow-up 5d";
+  if(row.stage === "Customer Evaluation" && lastActivity && daysBetween(lastActivity,today) >= 14) return "At Risk: Evaluation >14d";
+  if(row.stage === "Substitute Evaluation" && lastActivity && daysBetween(lastActivity,today) >= 7) return "At Risk: Substitute >7d";
+  if(requiredDate && daysBetween(today, requiredDate) <= 7 && !["Won - PO / Payment Confirmed","Fulfillment / Delivery"].includes(row.stage)) return "At Risk: Delivery date near";
+  if(nextStepDate && nextStepDate < today && !["Won - PO / Payment Confirmed","Fulfillment / Delivery","Lost / No Stock / Price Lost","Substitute Lost"].includes(row.stage)) return "Stalled: Next step overdue";
+  if(requested > 0 && available < requested && !["Need Air Freight","Incoming"].includes(row.stock_status)) return "At Risk: Stock gap";
+  return "Active";
+}
+
+function getPriceStatus(row) {
+  const guide = getPriceGuide(row.product_code);
+  const quoted = Number(row.quoted_price || 0);
+  if(!guide || !quoted) return "No price check";
+  if(quoted < guide) return "Below guide";
+  if(quoted >= guide * 1.05) return "Above guide +5%";
+  return "Within guide";
+}
+
+function getFilteredRows() {
+  return rows.filter(row => {
+    const p = productByCode(row.product_code);
+    const combined = Object.values(row).join(" ").toLowerCase() + " " + Object.values(p).join(" ").toLowerCase();
+    const dealStatus = getDealStatus(row);
+    return (!filters.search || combined.includes(filters.search.toLowerCase())) &&
+      (filters.owner === "All" || row.owner === filters.owner) &&
+      (filters.stage === "All" || row.stage === filters.stage) &&
+      (filters.stock === "All" || row.stock_status === filters.stock) &&
+      (filters.productCode === "All" || row.product_code === filters.productCode) &&
+      (filters.status === "All" || dealStatus === filters.status || (filters.status === "At Risk / Stalled" && dealStatus !== "Active" && dealStatus !== "Won / Fulfillment" && dealStatus !== "Lost"));
+  });
+}
+
+function countBy(list, fn) {
+  return list.reduce((a,x)=>{ const k = fn(x) || "Unknown"; a[k]=(a[k]||0)+1; return a; },{});
+}
+
+function statusClass(status) {
+  if(status.includes("Stalled") || status.includes("Expired") || status === "Below guide") return "bg-red-100 text-red-700";
+  if(status.includes("At Risk") || status.includes("<") || status.includes("Watch") || status === "Above guide +5%") return "bg-amber-100 text-amber-800";
+  if(status.includes("Won") || status === "Healthy" || status === "Shelf OK" || status === "Within guide") return "bg-emerald-100 text-emerald-700";
+  if(status.includes("Lost") || status.includes("No")) return "bg-slate-200 text-slate-700";
+  return "bg-blue-100 text-blue-700";
+}
+
+function render() {
+  const filtered = getFilteredRows();
+  document.getElementById("app").innerHTML = `
+    <header class="hero text-white">
+      <div class="max-w-7xl mx-auto px-5 py-7">
+        <div class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <div class="inline-flex items-center gap-2 bg-white/10 border border-white/15 px-3 py-1 rounded-full text-sm font-bold">JET-LUBE | Onshore & Offshore Oil Field</div>
+            <h1 class="text-3xl md:text-4xl font-black mt-4 tracking-tight">Realtime Pipeline + Stock + Price Dashboard</h1>
+            <p class="text-blue-100 mt-2 max-w-3xl">สำหรับแบงค์และน้องฝน: คุมงานแบบ speed + stock + price readiness + shelf-life risk</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="addRow()" class="px-4 py-2 rounded-xl bg-white text-[var(--jl-charcoal)] font-black shadow-sm">+ เพิ่ม Inquiry</button>
+            <button onclick="exportCSV()" class="px-4 py-2 rounded-xl bg-[var(--jl-orange)] text-white font-black shadow-sm">Export CSV</button>
+            <label class="px-4 py-2 rounded-xl bg-white/10 border border-white/20 font-black cursor-pointer">Import CSV<input type="file" accept=".csv" onchange="importCSV(event)" class="hidden"/></label>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2 mt-6">
+          ${tabButton("dashboard","Dashboard")}
+          ${tabButton("opportunities","Data Table")}
+          ${tabButton("stock","Stock & Price Master")}
+          ${tabButton("requirements","Data Requirements")}
+        </div>
+      </div>
+    </header>
+    <main class="max-w-7xl mx-auto px-5 py-6 space-y-6">
+      ${renderFilters()}
+      ${activeTab === "dashboard" ? renderDashboard(filtered) : ""}
+      ${activeTab === "opportunities" ? renderOpportunities(filtered) : ""}
+      ${activeTab === "stock" ? renderStockMaster() : ""}
+      ${activeTab === "requirements" ? renderRequirements() : ""}
+    </main>`;
+  if(activeTab === "dashboard") renderCharts(filtered);
+}
+
+function tabButton(id,label) {
+  return `<button onclick="activeTab='${id}'; render();" class="px-4 py-2 rounded-xl font-black ${activeTab===id?'tab-active':'tab-inactive'}">${label}</button>`;
+}
+
+function renderFilters() {
+  const statuses = ["All","At Risk / Stalled", ...Array.from(new Set(rows.map(getDealStatus)))];
+  return `<section class="jl-card rounded-3xl p-5">
+    <div class="grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
+      <div class="md:col-span-2"><label class="mini-label">Search</label><input class="input mt-1" value="${filters.search}" oninput="setFilter('search',this.value)" placeholder="ค้นหา customer, SKU, note, lost reason"/></div>
+      ${selectFilter("owner","Owner",["All",...allowedOwners],filters.owner)}
+      ${selectFilter("productCode","Product",["All",...productMaster.map(p=>p.code)],filters.productCode, true)}
+      ${selectFilter("stage","Stage",["All",...stages],filters.stage)}
+      ${selectFilter("status","Status",statuses,filters.status)}
+    </div>
+  </section>`;
+}
+
+function selectFilter(key,label,options,current,product=false) {
+  return `<div><label class="mini-label">${label}</label><select class="input mt-1" onchange="setFilter('${key}',this.value)">
+    ${options.map(o=>`<option value="${o}" ${o===current?'selected':''}>${product && o!=='All' ? productLabel(productByCode(o)) : o}</option>`).join("")}
+  </select></div>`;
+}
+
+function card(title,value,subtitle,accent="") {
+  return `<div class="jl-card rounded-3xl p-5 border-l-4 ${accent || 'border-[var(--jl-blue)]'}"><div class="mini-label">${title}</div><div class="text-3xl font-black mt-2">${value}</div><div class="text-xs text-slate-500 mt-1">${subtitle}</div></div>`;
+}
+
+function renderDashboard(filtered) {
+  const openRows = filtered.filter(r => !getDealStatus(r).includes("Won") && !getDealStatus(r).includes("Lost"));
+  const wonRows = filtered.filter(r => getDealStatus(r).includes("Won"));
+  const riskRows = filtered.filter(r => getDealStatus(r).includes("Stalled") || getDealStatus(r).includes("At Risk"));
+  const stockValue = productMaster.reduce((s,p)=>s+Number(p.stock_value_est||0),0);
+  const incoming = productMaster.reduce((s,p)=>s+Number(p.incoming_total||0),0);
+  const overstockCount = productMaster.filter(p=>["Overstock","Watch Stock","No Demand Signal"].includes(getStockRisk(p))).length;
+  const shelfUnknown = rows.filter(r=>getShelfLifeStatus(r)==="MFG unknown").length;
+  return `<section class="grid grid-cols-1 md:grid-cols-6 gap-4">
+      ${card("Total Inquiries", filtered.length, "รายการที่ตรงกับ filter")}
+      ${card("Open Deals", openRows.length, "ยังไม่ Won/Lost")}
+      ${card("At-risk / Stalled", riskRows.length, "ต้อง follow-up ทันที", "border-[var(--jl-red)]")}
+      ${card("Won Value", "฿"+money(wonRows.reduce((s,r)=>s+Number(r.sales_value||0),0)), "จากรายการที่ปิดแล้ว")}
+      ${card("Incoming Stock", money(incoming), "JL26/011 + JL26/015", "border-[var(--jl-gold)]")}
+      ${card("Stock Value Est.", "฿"+money(stockValue), "อิงราคา guide ที่มี")}
+    </section>
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div class="jl-card rounded-3xl p-5"><h2 class="font-black text-lg mb-3 text-[var(--jl-charcoal)]">Pipeline by Stage</h2><canvas id="stageChart"></canvas></div>
+      <div class="jl-card rounded-3xl p-5"><h2 class="font-black text-lg mb-3 text-[var(--jl-charcoal)]">Owner Workload</h2><canvas id="ownerChart"></canvas></div>
+      <div class="jl-card rounded-3xl p-5"><h2 class="font-black text-lg mb-3 text-[var(--jl-charcoal)]">Stock Risk</h2><canvas id="stockChart"></canvas></div>
+    </section>
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="jl-card rounded-3xl p-5">
+        <h2 class="font-black text-lg mb-3 text-[var(--jl-charcoal)]">Action Queue: At-risk / Stalled</h2>
+        <div class="space-y-2">${riskRows.slice(0,8).map(r=>queueItem(r)).join("") || `<p class="text-sm text-slate-500">ไม่มีรายการเสี่ยงตาม filter ปัจจุบัน</p>`}</div>
+      </div>
+      <div class="jl-card rounded-3xl p-5">
+        <h2 class="font-black text-lg mb-3 text-[var(--jl-charcoal)]">Stock Watchlist</h2>
+        <div class="space-y-2">${productMaster.filter(p=>["Overstock","Watch Stock","No Demand Signal","Low Stock"].includes(getStockRisk(p))).slice(0,8).map(p=>stockQueueItem(p)).join("")}</div>
+      </div>
+    </section>
+    <section class="jl-card rounded-3xl p-5">
+      <h2 class="font-black text-xl text-[var(--jl-charcoal)]">Data Quality Alerts</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">
+        ${card("MFG Date Missing", shelfUnknown, "ควรเพิ่ม manufacture_date เพื่อดู shelf-life")}
+        ${card("Stock Watch Items", overstockCount, "สินค้าที่ overstock/ไม่มี demand signal")}
+        ${card("Rows Need Price Check", rows.filter(r=>getPriceStatus(r)==='No price check').length, "ต้องเติมราคา guide ใน master")}
+      </div>
+    </section>`;
+}
+
+function queueItem(r) {
+  const p = productByCode(r.product_code);
+  const status = getDealStatus(r);
+  return `<div class="p-3 rounded-2xl border border-slate-200 bg-white flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+    <div><b>${r.opportunity_id}</b> · ${r.customer_name} · ${productLabel(p)}<div class="text-xs text-slate-500">Owner: ${r.owner} | Need: ${r.required_delivery_date || "-"} | Next: ${r.next_step_date || "-"}</div></div>
+    <span class="pill ${statusClass(status)}">${status}</span>
+  </div>`;
+}
+
+function stockQueueItem(p) {
+  const risk = getStockRisk(p);
+  return `<div class="p-3 rounded-2xl border border-slate-200 bg-white flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+    <div><b>${productLabel(p)}</b><div class="text-xs text-slate-500">Stock: ${money(p.total_stock)} | Available est.: ${money(p.available_stock_est)} | MOS: ${p.months_of_supply ?? "-"} | 2026 YTD: ${money(p.sales_2026_ytd)}</div></div>
+    <span class="pill ${statusClass(risk)}">${risk}</span>
+  </div>`;
+}
+
+function renderOpportunities(filtered) {
+  return `<section class="jl-card rounded-3xl p-5">
+    <div class="flex justify-between gap-3 mb-4 flex-wrap">
+      <div><h2 class="font-black text-xl text-[var(--jl-charcoal)]">Opportunity Data Table</h2><p class="text-sm text-slate-600">1 แถว = 1 inquiry / opportunity | ช่องมาตรฐานถูกออกแบบเป็น dropdown เพื่อให้กรองข้อมูล realtime และลดการกรอกไม่ตรงกัน</p></div>
+      <button onclick="clearLocalData()" class="px-4 py-2 rounded-xl bg-red-50 text-red-700 font-black">Reset sample</button>
+    </div>
+    <div class="table-wrap rounded-2xl border border-slate-200">
+      <table class="w-full text-sm">
+        <thead class="bg-[var(--jl-charcoal)] text-white"><tr>${["ID","Inquiry","Channel","Customer","Type","Owner","Product","Qty","UOM","Urgency","Need Date","Spec","Substitute","Stage","Stock","Supply","Quote","Price Exception","Price Check","MFG Date","Shelf Years","Shelf","Air Freight","Selected Freight","Last Activity","Next Step","Next Date","PO","Fulfillment","Lost Reason","Competitor","Sales Value","Deal Status","Notes","Action"].map(h=>`<th class="text-left p-3">${h}</th>`).join("")}</tr></thead>
+        <tbody>${filtered.map(r=>renderOppRow(r)).join("")}</tbody>
+      </table>
+    </div>
+  </section>`;
+}
+
+function dropdownCell(idx, field, value, options, width="140px") {
+  const safeValue = value ?? "";
+  const optionHtml = options.map(o => `<option value="${String(o).replaceAll('"','&quot;')}" ${String(o)===String(safeValue)?'selected':''}>${o || '-'}</option>`).join("");
+  return `<select class="input min-w-[${width}]" onchange="updateRow(${idx},'${field}',this.value)">${optionHtml}</select>`;
+}
+
+function cell(row, field, type="text") {
+  const idx = rows.findIndex(r=>r.opportunity_id===row.opportunity_id);
+  const value = row[field] ?? "";
+  if(field==="owner") return dropdownCell(idx, field, value, allowedOwners, "110px");
+  if(field==="customer_type") return dropdownCell(idx, field, value, customerTypes, "170px");
+  if(field==="product_code") return `<select class="input min-w-[290px]" onchange="updateRow(${idx},'${field}',this.value)">${productMaster.filter(p=>p.code).map(p=>`<option value="${p.code}" ${p.code==value?'selected':''}>${productLabel(p)}</option>`).join("")}</select>`;
+  if(field==="uom") return dropdownCell(idx, field, value, uoms, "105px");
+  if(field==="stage") return dropdownCell(idx, field, value, stages, "250px");
+  if(field==="stock_status") return dropdownCell(idx, field, value, stockStatuses, "160px");
+  if(field==="direct_spec_match" || field==="substitute_offered") return dropdownCell(idx, field, value, yesNo, "105px");
+  if(field==="air_freight_possible" || field==="air_freight_selected") return dropdownCell(idx, field, value, airFreightOptions, "170px");
+  if(field==="po_status") return dropdownCell(idx, field, value, poStatuses, "140px");
+  if(field==="lost_reason") return dropdownCell(idx, field, value, lostReasons, "190px");
+  if(field==="fulfillment_status") return dropdownCell(idx, field, value, fulfillmentStatuses, "170px");
+  if(field==="next_step") return dropdownCell(idx, field, value, nextStepOptions, "230px");
+  if(field==="supply_source") return dropdownCell(idx, field, value, supplySources, "170px");
+  if(field==="shelf_life_years") return dropdownCell(idx, field, value, shelfLifeYearOptions, "115px");
+  if(field==="urgency_bucket") return dropdownCell(idx, field, value, urgencyBuckets, "145px");
+  if(field==="quote_channel") return dropdownCell(idx, field, value, quoteChannels, "120px");
+  if(field==="price_exception_reason") return dropdownCell(idx, field, value, priceExceptionReasons, "190px");
+  if(field==="competitor_type") return dropdownCell(idx, field, value, competitorTypes, "190px");
+  return `<input class="input min-w-[${type==='date'?140: type==='number'?120:180}px]" type="${type}" value="${String(value).replaceAll('"','&quot;')}" onchange="updateRow(${idx},'${field}',this.value)" />`;
+}
+
+function renderOppRow(r) {
+  const dealStatus = getDealStatus(r);
+  const priceStatus = getPriceStatus(r);
+  const shelf = getShelfLifeStatus(r);
+  return `<tr class="border-b border-slate-100 hover:bg-orange-50/40 align-top">
+    <td class="p-2">${cell(r,"opportunity_id")}</td>
+    <td class="p-2">${cell(r,"inquiry_date","date")}</td>
+    <td class="p-2">${cell(r,"quote_channel")}</td>
+    <td class="p-2">${cell(r,"customer_name")}</td>
+    <td class="p-2">${cell(r,"customer_type")}</td>
+    <td class="p-2">${cell(r,"owner")}</td>
+    <td class="p-2">${cell(r,"product_code")}</td>
+    <td class="p-2">${cell(r,"requested_qty","number")}</td>
+    <td class="p-2">${cell(r,"uom")}</td>
+    <td class="p-2">${cell(r,"urgency_bucket")}</td>
+    <td class="p-2">${cell(r,"required_delivery_date","date")}</td>
+    <td class="p-2">${cell(r,"direct_spec_match")}</td>
+    <td class="p-2">${cell(r,"substitute_offered")}</td>
+    <td class="p-2">${cell(r,"stage")}</td>
+    <td class="p-2">${cell(r,"stock_status")}</td>
+    <td class="p-2">${cell(r,"supply_source")}</td>
+    <td class="p-2">${cell(r,"quoted_price","number")}</td>
+    <td class="p-2">${cell(r,"price_exception_reason")}</td>
+    <td class="p-3"><span class="pill ${statusClass(priceStatus)}">${priceStatus}</span></td>
+    <td class="p-2">${cell(r,"manufacture_date","date")}</td>
+    <td class="p-2">${cell(r,"shelf_life_years")}</td>
+    <td class="p-3"><span class="pill ${statusClass(shelf)}">${shelf}</span></td>
+    <td class="p-2">${cell(r,"air_freight_possible")}</td>
+    <td class="p-2">${cell(r,"air_freight_selected")}</td>
+    <td class="p-2">${cell(r,"last_activity_date","date")}</td>
+    <td class="p-2">${cell(r,"next_step")}</td>
+    <td class="p-2">${cell(r,"next_step_date","date")}</td>
+    <td class="p-2">${cell(r,"po_status")}</td>
+    <td class="p-2">${cell(r,"fulfillment_status")}</td>
+    <td class="p-2">${cell(r,"lost_reason")}</td>
+    <td class="p-2">${cell(r,"competitor_type")}</td>
+    <td class="p-2">${cell(r,"sales_value","number")}</td>
+    <td class="p-3"><span class="pill ${statusClass(dealStatus)}">${dealStatus}</span></td>
+    <td class="p-2">${cell(r,"notes")}</td>
+    <td class="p-2"><button onclick="deleteRow('${r.opportunity_id}')" class="px-3 py-2 rounded-xl bg-orange-50 text-[var(--jl-orange)] font-bold border border-orange-200">ลบ</button></td>
+  </tr>`;
+}
+
+function renderStockMaster() {
+  const sorted = [...productMaster].sort((a,b)=>Number(b.stock_value_est||0)-Number(a.stock_value_est||0));
+  return `<section class="jl-card rounded-3xl p-5">
+    <h2 class="font-black text-xl text-[var(--jl-charcoal)]">Stock & Price Master</h2>
+    <p class="text-sm text-slate-600 mb-4">ข้อมูลจากไฟล์สต็อกเก่า/ใหม่ + price structure ใช้เป็น master ให้ inquiry table ดึงราคาและ stock risk</p>
+    <div class="table-wrap rounded-2xl border border-slate-200">
+      <table class="w-full text-sm">
+        <thead class="bg-[var(--jl-charcoal)] text-white"><tr>${["Code","Product","Pack","2025 Sales","2026 YTD","Current","Incoming","Total","Reserved Est.","Available Est.","MOS","Stock Risk","May-26 Current","May-26 Future","Min 2025","Shelf Default","Stock Value Est.","Note"].map(h=>`<th class="text-left p-3">${h}</th>`).join("")}</tr></thead>
+        <tbody>${sorted.map(p=>`<tr class="border-b border-slate-100 hover:bg-slate-50">
+          <td class="p-3 font-black">${p.code}</td><td class="p-3 min-w-[260px]">${p.product}</td><td class="p-3">${p.pack}</td>
+          <td class="p-3">${money(p.sales_2025)}</td><td class="p-3">${money(p.sales_2026_ytd)}</td>
+          <td class="p-3">${money(p.current_stock)}</td><td class="p-3">${money(p.incoming_total)}</td><td class="p-3 font-black">${money(p.total_stock)}</td>
+          <td class="p-3">${money(p.reserved_qty_from_note)}</td><td class="p-3">${money(p.available_stock_est)}</td>
+          <td class="p-3">${p.months_of_supply ?? "-"}</td><td class="p-3"><span class="pill ${statusClass(getStockRisk(p))}">${getStockRisk(p)}</span></td>
+          <td class="p-3">${p.retail_current_may26 ? "฿"+money(p.retail_current_may26) : "-"}</td>
+          <td class="p-3">${p.retail_future_may26 ? "฿"+money(p.retail_future_may26) : "-"}</td>
+          <td class="p-3">${p.min_price_2025 ? "฿"+money(p.min_price_2025) : "-"}</td>
+          <td class="p-3">${p.default_shelf_life_years}y</td>
+          <td class="p-3">฿${money(p.stock_value_est)}</td><td class="p-3 min-w-[220px]">${p.reserved_note || p.price_note || ""}</td>
+        </tr>`).join("")}</tbody>
+      </table>
+    </div>
+  </section>`;
+}
+
+function renderRequirements() {
+  const blocks = [
+    ["Product Master", "product_code, product_name, pack, current_stock, incoming_qty, reserved_qty, available_stock, min/current/future price, shelf_life_years"],
+    ["Opportunity", "inquiry_date, customer, owner, product_code, requested_qty, required_delivery_date, quoted_price, stage, last_activity_date, next_step_date"],
+    ["Stock Readiness", "stock_status, supply_source, incoming_eta, air_freight_possible, air_freight_selected, lead_time_gap_days"],
+    ["Shelf-life", "manufacture_date, expiry_date, shelf_life_years, lot_no, expiry_status"],
+    ["Outcome", "po_status, won_qty, sales_value, lost_reason, fulfillment_status, payment_status"],
+    ["Management Review", "stalled_reason, escalation_required, owner_decision_needed, competitor_type, price_lost_amount"]
+  ];
+  return `<section class="grid grid-cols-1 md:grid-cols-2 gap-5">${blocks.map(b=>`<div class="jl-card rounded-3xl p-5"><h3 class="text-lg font-black text-[var(--jl-charcoal)]">${b[0]}</h3><p class="text-sm text-slate-600 mt-2">${b[1]}</p></div>`).join("")}</section>
+  <section class="jl-card rounded-3xl p-6 mt-5">
+    <h2 class="font-black text-xl text-[var(--jl-charcoal)] mb-3">Logic ที่เพิ่มจากเวอร์ชันเดิม</h2>
+    <ul class="list-disc pl-6 space-y-2 text-slate-700">
+      <li>แยก Opportunity Table ออกจาก Stock & Price Master เพื่อไม่ให้ทีมกรอกข้อมูลซ้ำ</li>
+      <li>เชื่อม product_code เพื่อดึงราคา guide, total stock, incoming stock, reserved stock และ months of supply</li>
+      <li>เพิ่ม shelf-life check จาก manufacture_date เพราะ JL มีสินค้าที่ shelf-life ต่างกันตามกลุ่มสินค้า</li>
+      <li>เพิ่ม price check เพื่อเตือน quote ต่ำกว่า guide หรือสูงกว่าระดับที่ควรตรวจสอบ</li>
+      <li>เพิ่ม Stock Watchlist: Low stock, Overstock, No Demand Signal, Reserved Out</li>
+    </ul>
+  </section>`;
+}
+
+function setFilter(k,v) { filters[k]=v; render(); }
+function updateRow(i,field,value) { 
+  if(i<0) return; rows[i][field]=value;
+  if(["requested_qty","quoted_price","won_qty","sales_value","shelf_life_years"].includes(field)) rows[i][field]=Number(value||0);
+  saveRows(); render();
+}
+function addRow() {
+  const nextId = "JL-2026-" + String(rows.length+1).padStart(4,"0");
+  rows.unshift({ opportunity_id:nextId, inquiry_date:today.toISOString().slice(0,10), quote_channel:"LINE", customer_name:"", customer_type:"Trader", owner:"แบงค์", product_code:productMaster.find(p=>p.code)?.code || "", requested_qty:0, uom:"EA", urgency_bucket:"16-30 days", required_delivery_date:"", stage:"Spec Inquiry Received", direct_spec_match:"Yes", substitute_offered:"No", stock_status:"Checking", supply_source:"Local stock", quoted_price:0, price_exception_reason:"", air_freight_possible:"No", air_freight_selected:"No", expected_close_date:"", last_activity_date:today.toISOString().slice(0,10), next_step:"Send quotation", next_step_date:today.toISOString().slice(0,10), po_status:"Awaiting", lost_reason:"", competitor_type:"", won_qty:0, sales_value:0, fulfillment_status:"", manufacture_date:"", shelf_life_years:"", notes:"" });
+  saveRows(); activeTab="opportunities"; render();
+}
+function deleteRow(id) { if(!confirm("ลบรายการนี้ใช่ไหม?")) return; rows=rows.filter(r=>r.opportunity_id!==id); saveRows(); render(); }
+function clearLocalData() { if(!confirm("ล้างข้อมูลที่แก้ไขและกลับไปใช้ข้อมูลตัวอย่าง?")) return; rows=seedRows; saveRows(); render(); }
+
+function exportCSV() {
+  const columns = ["opportunity_id","inquiry_date","quote_channel","customer_name","customer_type","owner","product_code","requested_qty","uom","urgency_bucket","required_delivery_date","stage","direct_spec_match","substitute_offered","stock_status","supply_source","quoted_price","price_exception_reason","air_freight_possible","air_freight_selected","expected_close_date","last_activity_date","next_step","next_step_date","po_status","lost_reason","competitor_type","won_qty","sales_value","fulfillment_status","manufacture_date","shelf_life_years","notes"];
+  const csv = [columns.join(","), ...rows.map(r => columns.map(c => '"' + String(r[c] ?? "").replaceAll('"','""') + '"').join(","))].join("\n");
+  const blob = new Blob([csv], {type:"text/csv;charset=utf-8;"}); const url = URL.createObjectURL(blob); const a=document.createElement("a");
+  a.href=url; a.download="jet_lube_pipeline_v2.csv"; a.click(); URL.revokeObjectURL(url);
+}
+function importCSV(event) {
+  const file=event.target.files[0]; if(!file) return; const reader=new FileReader();
+  reader.onload=e=>{ const lines=e.target.result.split(/\r?\n/).filter(Boolean); const headers=parseCSVLine(lines[0]); rows=lines.slice(1).map(line=>{ const values=parseCSVLine(line); const obj={}; headers.forEach((h,i)=>obj[h]=values[i]||""); return obj; }); saveRows(); render(); };
+  reader.readAsText(file);
+}
+function parseCSVLine(line) {
+  const out=[]; let cur="", q=false; for(let i=0;i<line.length;i++){ const ch=line[i]; if(ch==='"' && line[i+1]==='"'){cur+='"'; i++;} else if(ch==='"') q=!q; else if(ch===',' && !q){out.push(cur); cur="";} else cur+=ch; } out.push(cur); return out;
+}
+
+function renderCharts(filtered) {
+  Object.values(charts).forEach(c=>c.destroy()); charts={};
+  const stageCounts = countBy(filtered, r=>r.stage);
+  const ownerCounts = countBy(filtered, r=>r.owner);
+  const stockCounts = countBy(productMaster, p=>getStockRisk(p));
+  charts.stage = new Chart(document.getElementById("stageChart"), { type:"bar", data:{labels:Object.keys(stageCounts), datasets:[{label:"Deals", data:Object.values(stageCounts), backgroundColor:"#ff5f1f"}]}, options:{responsive:true, plugins:{legend:{display:false}}, scales:{x:{ticks:{display:false}}}} });
+  charts.owner = new Chart(document.getElementById("ownerChart"), { type:"doughnut", data:{labels:Object.keys(ownerCounts), datasets:[{data:Object.values(ownerCounts), backgroundColor:["#ff5f1f","#3f3f3f"]}]}, options:{responsive:true} });
+  charts.stock = new Chart(document.getElementById("stockChart"), { type:"bar", data:{labels:Object.keys(stockCounts), datasets:[{label:"Items", data:Object.values(stockCounts), backgroundColor:"#214c88"}]}, options:{responsive:true, plugins:{legend:{display:false}}} });
+}
+
+render();
+</script>
+</body>
+</html>
